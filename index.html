@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#030305">
+<meta name="theme-color" content="#110f19">
 <title>Trái tim Lý Tuân</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&display=swap">
 <style>
 :root { color-scheme:dark; --accent:#ff83bd; --ink:#ffe4f2; --glow:#ff478e; font:14px system-ui,sans-serif; }
 * { box-sizing:border-box; }
-body { margin:0; background:#030305; color:#fff5fb; }
+body { margin:0; background:#110f19; color:#fff5fb; }
 .scene { position:fixed; inset:0; overflow:hidden; touch-action:none; }
 canvas { display:block; width:100%; height:100%; }
 #message { position:absolute; top:50%; left:50%; margin:0; width:var(--message-width,48vw);
@@ -85,7 +85,7 @@ const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
 // Bốn bảng màu. Ba màu đầu dành cho hạt, màu cuối dành cho chữ.
 const palettes = {
-  pink: ['#ff4b91', '#d32b71', '#ff86b4', '#ffe4f2'],
+  pink: ['#f34b80', '#c42b65', '#ff8bab', '#ffe4f2'],
   ice: ['#52d9ff', '#638af9', '#8eeaff', '#e0faff'],
   ruby: ['#ff295a', '#c42b56', '#ff7775', '#ffe0e4'],
   gold: ['#ffaf3f', '#d77130', '#ffda83', '#fff1cc']
@@ -355,20 +355,26 @@ const heart = Array.from({ length: 10500 }, () => {
   const expansion = 1 + spread / Math.max(1, Math.hypot(x, y));
   x *= expansion / 3.94;
   y *= expansion / 3.94;
-  const r = Math.hypot(x, y) / 18;
+  const radius = Math.hypot(x, y);
+  // The halo yields to the beat later than the body and loosens into individual grains.
+  const halo = smooth((offset - 7.5) / 4.5);
+  const core = 1 - smooth((offset + 23) / 14);
   return {
-    x, y, z: random(-1.3, 1.3), r,
-    size: random(2.8, 4.8) + intensity * 0.7,
-    alpha: random(0.44, 0.78) + intensity * 0.19,
-    tone: Math.random() < 0.22 + 0.4 * intensity ? 2 : 0,
-    angle: random(0, tau), orbit: random(0.025, 0.24), speed: random(0.65, 2.1),
+    x, y, perspective: 74 / (74 - random(-0.8, 0.8)), r: radius / 18,
+    radialX: x / Math.max(1, radius), radialY: y / Math.max(1, radius),
+    halo,
+    size: random(2.7, 4.8) + intensity * 0.7,
+    alpha: (random(0.43, 0.76) + intensity * 0.22) * (1 - 0.17 * core),
+    tone: intensity > 0.24 && Math.random() < 0.21 + 0.39 * intensity ? 2
+      : (core > 0.5 ? 1 : 0),
+    angle: random(0, tau), orbit: random(0.045, 0.28) + 0.14 * halo, speed: random(0.9, 2.7),
     ox: 0, oy: 0, vx: 0, vy: 0
   };
 });
-const dust = Array.from({ length: 160 }, () => ({
+const dust = Array.from({ length: 65 }, () => ({
   x: Math.random(), y: Math.random(), vx: random(-0.012, 0.012),
   vy: random(-0.023, -0.005), size: random(2, 7),
-  alpha: random(0.12, 0.44), angle: random(0, tau)
+  alpha: random(0.045, 0.17), angle: random(0, tau)
 }));
 
 function glowSprite(color) {
@@ -376,7 +382,7 @@ function glowSprite(color) {
   sprite.width = sprite.height = 48;
   const brush = sprite.getContext('2d');
   const gradient = brush.createRadialGradient(24, 24, 0, 24, 24, 24);
-  gradient.addColorStop(0, '#fff');
+  gradient.addColorStop(0, color);
   gradient.addColorStop(0.21, color);
   gradient.addColorStop(0.43, color + '87');
   gradient.addColorStop(0.7, color + '22');
@@ -424,6 +430,8 @@ function draw(dt) {
   const still = motion.matches;
   const pulse = still ? 1 : heartbeat(phase);
   const brightness = Math.max(0, pulse - 1);
+  const haloPulse = still ? 0 : heartbeat((phase + 0.88) % 1) - 1;
+  const haloBurst = still ? 0 : smooth((haloPulse + 0.009) / 0.054);
   if (!message.hidden) {
     message.style.transform = 'translate(-50%,-50%) scale(' + pulse.toFixed(4) + ')';
   }
@@ -434,7 +442,7 @@ function draw(dt) {
 
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#030305';
+  ctx.fillStyle = '#110f19';
   ctx.fillRect(0, 0, width, height);
   ctx.globalCompositeOperation = 'lighter';
 
@@ -447,11 +455,14 @@ function draw(dt) {
 
   for (const p of heart) {
     const shock = still ? 0 : wave(phase, p.r) + 0.42 * wave(phase - 0.25, p.r);
-    const expansion = pulse + 0.009 * shock;
+    const expansion = pulse + 0.012 * shock;
     const angle = clock * p.speed + p.angle;
-    const x = p.x * expansion + p.orbit * Math.cos(angle);
-    const y = p.y * expansion + p.orbit * 0.52 * Math.sin(angle);
-    const perspective = 74 / (74 - p.z);
+    const shimmer = Math.sin(angle);
+    const drift = Math.cos(angle);
+    const outflow = p.halo * (haloPulse * 6 + haloBurst * (0.25 + 0.24 * shimmer));
+    const x = p.x * expansion + p.orbit * drift + p.radialX * outflow;
+    const y = p.y * expansion + p.orbit * 0.63 * shimmer + p.radialY * outflow;
+    const perspective = p.perspective;
     const px = width / 2 + x * scale * perspective;
     const py = height / 2 + y * scale * perspective;
 
@@ -478,8 +489,9 @@ function draw(dt) {
       p.oy += p.vy * dt;
     }
     glow(strength > 0.48 ? 3 : p.tone, px + p.ox, py + p.oy,
-      p.size * grainScale * perspective * (1 + 0.45 * brightness + 0.05 * shock),
-      clamp(p.alpha * (0.72 + 0.33 * perspective + 0.10 * shock) + strength * 0.44, 0, 1));
+      p.size * grainScale * perspective * (1 + 0.45 * brightness + 0.08 * shock),
+      clamp(p.alpha * (0.93 + 0.11 * shimmer + 0.12 * shock + 0.18 * p.halo * haloBurst)
+        + strength * 0.44, 0, 1));
   }
 }
 
