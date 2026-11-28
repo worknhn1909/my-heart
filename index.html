@@ -275,10 +275,59 @@ const density = atob([
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
 ].join(''));
+// Find the bright border in each direction from the center of the reference.
+const rimBins = 96;
+const radialBins = 96;
+const radialLight = new Float32Array(rimBins * radialBins);
+const rimRadius = new Float32Array(rimBins);
+
+function rimSector(x, y) {
+  return Math.floor((Math.atan2(y, x) + Math.PI) * rimBins / tau) % rimBins;
+}
+
+for (let i = 0; i < density.length; i++) {
+  const x = i % densityWidth + 0.5 - 63;
+  const y = Math.floor(i / densityWidth) + 0.5 - 62;
+  const radius = Math.floor(Math.hypot(x, y));
+  const light = density.charCodeAt(i) / 255;
+  radialLight[rimSector(x, y) * radialBins + radius] += light * light;
+}
+for (let sector = 0; sector < rimBins; sector++) {
+  let best = 0;
+  for (let radius = 18; radius < radialBins - 2; radius++) {
+    let light = 0;
+    for (let angle = -1; angle <= 1; angle++) {
+      const offset = ((sector + angle + rimBins) % rimBins) * radialBins;
+      light += radialLight[offset + radius - 1] + 2 * radialLight[offset + radius]
+        + radialLight[offset + radius + 1];
+    }
+    if (light > best) {
+      best = light;
+      rimRadius[sector] = radius + 0.5;
+    }
+  }
+}
+
+const guide = rimRadius.map((radius, i) =>
+  (rimRadius[(i + rimBins - 1) % rimBins] + 2 * radius
+    + rimRadius[(i + 1) % rimBins]) / 4);
+
+function gapWeight(x, y) {
+  const sector = ((Math.atan2(y, x) + Math.PI) * rimBins / tau + rimBins) % rimBins;
+  const i = Math.floor(sector);
+  const rim = guide[i] + (guide[(i + 1) % rimBins] - guide[i]) * (sector - i);
+  // Thin the grains just outside the main rim. Preserve a few grains across the gap.
+  const offset = Math.hypot(x, y) - rim;
+  const separation = 1 - smooth(Math.abs(offset - 5.7) / 2.7);
+  return 1 - 0.49 * separation;
+}
+
 const cumulativeDensity = new Float32Array(density.length);
 let totalDensity = 0;
 for (let i = 0; i < density.length; i++) {
-  totalDensity += Math.max(0, density.charCodeAt(i) - 1) ** 0.78;
+  const x = i % densityWidth + 0.5 - 63;
+  const y = Math.floor(i / densityWidth) + 0.5 - 62;
+  totalDensity += Math.max(0, density.charCodeAt(i) - 1) ** 0.78 * gapWeight(x, y);
   cumulativeDensity[i] = totalDensity;
 }
 
