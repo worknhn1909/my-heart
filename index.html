@@ -91,6 +91,7 @@ const palettes = {
   gold: ['#ffaf3f', '#d77130', '#ffda83', '#fff1cc']
 };
 let sprites = [];
+let grainBed;
 let width = 1, height = 1, scale = 1, dpr = 0;
 let resizePending = true;
 let phase = 0, clock = 0, bpm = 75;
@@ -337,7 +338,7 @@ for (let i = 0; i < density.length; i++) {
   cumulativeDensity[i] = totalDensity;
 }
 
-const heart = Array.from({ length: 10500 }, () => {
+function sampleDensity() {
   const sample = Math.random() * totalDensity;
   let lo = 0;
   let hi = cumulativeDensity.length - 1;
@@ -347,6 +348,11 @@ const heart = Array.from({ length: 10500 }, () => {
     else lo = mid + 1;
   }
 
+  return lo;
+}
+
+const heart = Array.from({ length: 10500 }, () => {
+  const lo = sampleDensity();
   const intensity = density.charCodeAt(lo) / 255;
   let x = lo % densityWidth + Math.random() - 63;
   let y = Math.floor(lo / densityWidth) + Math.random() - 62;
@@ -363,8 +369,8 @@ const heart = Array.from({ length: 10500 }, () => {
     x, y, perspective: 74 / (74 - random(-0.8, 0.8)), r: radius / 18,
     radialX: x / Math.max(1, radius), radialY: y / Math.max(1, radius),
     halo,
-    size: random(2.7, 4.8) + intensity * 0.7,
-    alpha: (random(0.43, 0.76) + intensity * 0.22) * (1 - 0.17 * core),
+    size: random(2.4, 4.5) + intensity * 0.72,
+    alpha: (random(0.42, 0.72) + intensity * 0.21) * (1 - 0.17 * core),
     tone: intensity > 0.24 && Math.random() < 0.21 + 0.39 * intensity ? 2
       : (core > 0.5 ? 1 : 0),
     angle: random(0, tau), orbit: random(0.045, 0.28) + 0.14 * halo, speed: random(0.9, 2.7),
@@ -391,9 +397,37 @@ function glowSprite(color) {
   brush.fillRect(0, 0, 48, 48);
   return sprite;
 }
+// Cache the faint texture on a small canvas and scale it with the heartbeat.
+function createGrainBed(main, secondary) {
+  const layer = document.createElement('canvas');
+  layer.width = densityWidth * 5;
+  layer.height = (density.length / densityWidth) * 5;
+  const brush = layer.getContext('2d');
+  const centerX = densityWidth / 2;
+  const centerY = layer.height / 10;
+
+  for (let i = 0; i < 47000; i++) {
+    const index = sampleDensity();
+    const strength = density.charCodeAt(index) / 255;
+    const x = index % densityWidth + Math.random();
+    const y = Math.floor(index / densityWidth) + Math.random();
+    const offset = rimOffset(x - centerX, y - centerY);
+    const interior = 1 - smooth((offset + 11) / 8);
+    const outer = smooth((offset - 7) / 4);
+    brush.fillStyle = i % 3 === 0 ? main : secondary;
+    brush.globalAlpha = random(0.13, 0.40) * (0.57 + 0.37 * strength)
+      * (1 + 0.45 * interior - 0.65 * outer);
+    const size = random(0.7, 2.1);
+    brush.fillRect(x * 5, y * 5, size, size);
+  }
+
+  return layer;
+}
+
 function setPalette(key) {
   const [main, secondary, highlight, ink] = palettes[key];
   sprites = [main, secondary, highlight, '#fff2fc'].map(glowSprite);
+  grainBed = createGrainBed(main, secondary);
   root.style.setProperty('--accent', highlight);
   root.style.setProperty('--ink', ink);
   root.style.setProperty('--glow', main);
@@ -452,6 +486,13 @@ function draw(dt) {
     glow(2, speck.x * width, speck.y * height, speck.size,
       speck.alpha * (0.76 + 0.24 * Math.sin(clock * 1.7 + speck.angle)));
   }
+
+  const textureScale = scale * pulse / (3.94 * 5);
+  const textureWidth = grainBed.width * textureScale;
+  const textureHeight = grainBed.height * textureScale;
+  ctx.globalAlpha = 0.92 + 0.05 * haloBurst;
+  ctx.drawImage(grainBed, (width - textureWidth) / 2, (height - textureHeight) / 2,
+    textureWidth, textureHeight);
 
   for (const p of heart) {
     const shock = still ? 0 : wave(phase, p.r) + 0.42 * wave(phase - 0.25, p.r);
