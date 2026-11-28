@@ -80,16 +80,30 @@
     const particles = heart.querySelector('.particles').getContext('2d');
     const button = document.querySelector('button');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    const cycle = Math.PI * 2;
     // Canvas adaptation of Wink196/Tym-TQ, PythonApplication2.py.
     const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+    // The right half runs from the central indentation to the rounded tip.
+    // Horizontal tangents at both ends make the mirrored joins smooth.
+    const contour = [
+      [[0, -81], [21, -81], [43, -147], [103, -147]],
+      [[103, -147], [148, -147], [174, -106], [174, -55]],
+      [[174, -55], [174, 40], [22, 180], [0, 180]]
+    ];
+
+    function bezier(a, b, c, d, t) {
+      const u = 1 - t;
+      return u ** 3 * a + 3 * u ** 2 * t * b + 3 * u * t ** 2 * c + t ** 3 * d;
+    }
+
     function outline(samples, radius) {
       const points = new Map();
       for (let i = 0; i < samples; i++) {
-        const t = Math.random() * cycle;
-        const x = Math.floor(16 * Math.sin(t) ** 3 * radius);
-        const y = Math.floor(radius * (-13 * Math.cos(t) + 5 * Math.cos(2*t)
-          + 2 * Math.cos(3*t) + Math.cos(4*t)));
+        const [start, first, second, end] = contour[randomInt(0, contour.length - 1)];
+        const t = Math.random();
+        const scale = radius / 11;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const x = Math.round(side * scale * bezier(start[0], first[0], second[0], end[0], t));
+        const y = Math.round(scale * bezier(start[1], first[1], second[1], end[1], t));
         points.set(x + ',' + y, [x, y]);
       }
       return [...points.values()];
