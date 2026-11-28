@@ -1,127 +1,278 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090c18">
-  <meta name="description" content="Trái tim Lý Tuân, dựng bằng các hạt sáng trên Canvas.">
-  <title>Trái tim Lý Tuân</title>
-  <style>
-    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: #090c18; color: #fae8ee; }
-    main {
-      position: relative;
-      min-height: 100svh;
-      overflow: hidden;
-      background: radial-gradient(ellipse at 55% 0%, #191925, #090c18 85%);
-    }
-    .heart {
-      position: absolute;
-      inset: 0;
-      margin: auto;
-      width: min(100vw, 100svh, 800px);
-      height: min(100vw, 100svh, 800px);
-      transform-origin: 50% 45%;
-      animation: heartbeat 800ms ease-in-out infinite paused;
-    }
-    .heart canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-    .satellite {
-      position: absolute;
-      width: clamp(1px, 0.32vw, 3px);
-      aspect-ratio: 1;
-      border-radius: 50%;
-      background: #ffb5c1;
-      box-shadow: 0 0 4px #ff8199;
-      opacity: 0.78;
-      animation: orbit var(--period) linear var(--delay) infinite paused;
-    }
-    .heart.playing,
-    .heart.playing .satellite { animation-play-state: running; }
-    @keyframes orbit {
-      from { transform: rotate(var(--angle)) scaleY(0.48) rotate(0turn) translateX(var(--radius)); }
-      to { transform: rotate(var(--angle)) scaleY(0.48) rotate(var(--turn)) translateX(var(--radius)); }
-    }
-    @keyframes heartbeat {
-      0%, 100% { transform: scale(1); }
-      24% { transform: scale(0.965); }
-      66% { transform: scale(1.045); }
-    }
-    .message {
-      position: absolute;
-      top: 48%;
-      left: 50%;
-      translate: -50% -50%;
-      width: 48%;
-      color: #ffe2f0;
-      background: transparent;
-      border: 0;
-      border-radius: 0.3em;
-      text-align: center;
-      font: italic clamp(12px, 3.5vmin, 34px) Georgia, serif;
-      text-shadow: 0 0 8px #fb82c5, 0 0 22px #c85af0;
-    }
-    .message::placeholder { color: inherit; opacity: 0.9; }
-    .message:focus-visible { outline: 1px solid #fba7d2; }
-    .music { position: absolute; top: 16px; right: 16px; }
-    .satellite { pointer-events: none; }
-    .controls {
-      position: absolute;
-      bottom: max(24px, env(safe-area-inset-bottom));
-      left: 0;
-      right: 0;
-      display: flex;
-      justify-content: center;
-    }
-    button {
-      padding: 9px 16px;
-      background: #211c28;
-      color: inherit;
-      border: 1px solid #59424f;
-      border-radius: 999px;
-      font: 500 13px/1.4 system-ui, sans-serif;
-      cursor: pointer;
-    }
-    button:hover { background: #352636; }
-    button:focus-visible { outline: 2px solid #ffadc5; outline-offset: 4px; }
-    noscript { position: absolute; inset: 35% 1rem auto; text-align: center; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#030305">
+<title>Trái tim Lý Tuân</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&display=swap">
+<style>
+:root { color-scheme:dark; --accent:#ff83bd; --ink:#ffe4f2; --glow:#ff478e; font:14px system-ui,sans-serif; }
+* { box-sizing:border-box; }
+body { margin:0; background:#030305; color:#fff5fb; }
+.scene { position:fixed; inset:0; overflow:hidden; touch-action:none; }
+canvas { display:block; width:100%; height:100%; }
+#message { position:absolute; top:50%; left:50%; margin:0; width:var(--message-width,48vw);
+  transform:translate(-50%,-50%); color:var(--ink); pointer-events:none; text-align:center;
+  font:italic 600 clamp(17px,4.6vmin,49px)/1.05 "Cormorant Garamond",Georgia,serif;
+  text-wrap:balance; overflow-wrap:anywhere; text-shadow:0 0 9px var(--glow),0 0 24px var(--glow); }
+.toolbar { position:fixed; top:max(14px,env(safe-area-inset-top)); right:max(14px,env(safe-area-inset-right));
+  width:min(290px,calc(100vw - 28px)); max-height:calc(100dvh - 28px); overflow:auto;
+  border:1px solid #ffd8f132; border-radius:16px; background:#1c1222c9;
+  backdrop-filter:blur(14px); box-shadow:0 12px 38px #0005; }
+.toolbar:not([open]) { width:fit-content; }
+summary { cursor:pointer; padding:11px 14px; }
+.settings { display:grid; gap:12px; padding:4px 14px 14px; }
+label { display:grid; gap:5px; }
+.row,.audio-actions { display:flex; justify-content:space-between; gap:8px; }
+button,select,input { font:inherit; }
+button,select,input[type=text] { min-width:0; min-height:37px; padding:6px 9px;
+  border:1px solid #ffe2f436; border-radius:8px; background:#291e30; color:inherit; }
+button { cursor:pointer; }
+button[aria-pressed=true] { border-color:var(--accent); color:var(--ink); }
+input[type=range] { width:100%; margin:0; accent-color:var(--accent); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+#status { margin:0; color:var(--ink); }
+#status:empty { display:none; }
+noscript { position:fixed; bottom:18px; left:18px; }
+</style>
 </head>
 <body>
-  <main aria-label="Trái tim Lý Tuân">
-    <div class="heart" role="group" aria-label="Các hạt sáng hồng tạo thành một trái tim đang đập">
-      <canvas class="particles" width="480" height="480" aria-hidden="true"></canvas>
-      <canvas class="interaction" width="480" height="480" aria-hidden="true"></canvas>
-      <input class="message" type="text" maxlength="100"
-        aria-label="Tên hoặc lời nhắn của bạn" placeholder="[Điền tên hoặc lời nhắn của bạn]">
+<main class="scene" aria-label="Trái tim Lý Tuân">
+  <canvas aria-hidden="true"></canvas>
+  <p id="message">[Tên hoặc lời nhắn]</p>
+</main>
+<details class="toolbar">
+  <summary>Tùy chỉnh</summary>
+  <div class="settings">
+    <label>Bảng màu
+      <select id="palette">
+        <option value="pink">Hồng Neon</option>
+        <option value="ice">Xanh Băng Giá</option>
+        <option value="ruby">Đỏ Ruby</option>
+        <option value="gold">Vàng Ánh Kim</option>
+      </select>
+    </label>
+    <label for="bpm">
+      <span class="row">Nhịp tim <output for="bpm" id="bpm-value">76 BPM</output></span>
+      <input id="bpm" type="range" min="50" max="140" value="76">
+    </label>
+    <label>Lời nhắn
+      <input id="message-input" type="text" maxlength="80" placeholder="[Tên hoặc lời nhắn]">
+    </label>
+    <div class="audio-actions">
+      <button id="music-toggle" type="button" aria-pressed="false">♫ Nhạc nền</button>
+      <button id="pulse-toggle" type="button" aria-pressed="false">Tiếng nhịp tim</button>
     </div>
-    <div class="controls"><button type="button" hidden>Tạm dừng</button></div>
-    <button class="music" type="button" aria-pressed="false">♫ Bật nhạc</button>
-    <!-- Set src="nhac-nen.mp3" here to replace the built-in melody. -->
-    <audio id="music" loop preload="none"></audio>
-    <noscript>Bật JavaScript để xem hiệu ứng trái tim.</noscript>
-  </main>
-  <script>
-    const heart = document.querySelector('.heart');
-    const particles = heart.querySelector('.particles').getContext('2d');
-    const button = document.querySelector('.controls button');
-    const message = document.querySelector('.message');
-    try {
-      message.value = localStorage.getItem('heart-message') || '';
-      message.addEventListener('input', () => {
-        try { localStorage.setItem('heart-message', message.value); } catch {}
-      });
-    } catch {}
+    <p id="status" role="status"></p>
+  </div>
+</details>
+<!-- Thêm src="./nhac-nen.mp3" vào thẻ audio để thay giai điệu tích hợp. -->
+<audio id="music" preload="none" loop></audio>
+<noscript>Bật JavaScript để xem hiệu ứng trái tim.</noscript>
+<script>
+'use strict';
+const scene = document.querySelector('.scene');
+const canvas = scene.querySelector('canvas');
+const ctx = canvas.getContext('2d', { alpha: false });
+const root = document.documentElement;
+const message = document.querySelector('#message');
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const tau = Math.PI * 2;
+const random = (min, max) => min + Math.random() * (max - min);
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
-    const music = document.querySelector('#music');
-    const musicButton = document.querySelector('.music');
-    music.volume = 0.45;
+// Bốn bảng màu. Ba màu đầu dành cho hạt, màu cuối dành cho chữ.
+const palettes = {
+  pink: ['#ff478e', '#ae59ed', '#eb78ba', '#ffe4f2'],
+  ice: ['#52d9ff', '#638af9', '#8eeaff', '#e0faff'],
+  ruby: ['#ff295a', '#c42b56', '#ff7775', '#ffe0e4'],
+  gold: ['#ffaf3f', '#d77130', '#ffda83', '#fff1cc']
+};
+let sprites = [];
+let width = 1, height = 1, scale = 1, dpr = 0;
+let resizePending = true;
+let tiltX = 0, tiltY = 0, phase = 0, clock = 0, bpm = 76;
+let lastTime = 0, nextFrame = 0, frame = 0;
+const pointer = { x: 0, y: 0, active: false, id: null };
 
+// Hạt tập trung phi tuyến theo bán kính, chiều sâu tăng dần về tâm.
+const heart = Array.from({ length: 4200 }, () => {
+  const t = random(0, tau);
+  const x = 16 * Math.sin(t) ** 3;
+  const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t)
+    - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+  const shell = Math.random() < 0.74;
+  const r = 1 - (shell ? 0.23 * Math.random() ** 3 : 0.78 * Math.random() ** 1.5);
+  return {
+    x: x * r + random(-0.28, 0.28), y: (-y - 2.4) * r + random(-0.28, 0.28),
+    z: random(-1, 1) * (0.7 + Math.sqrt(1 - r * r) * 8), r,
+    size: random(2.2, 4.9), alpha: shell ? random(0.34, 0.78) : random(0.15, 0.52),
+    tone: Math.random() < 0.34 ? 1 : 0, angle: random(0, tau),
+    orbit: random(0.08, 0.65), speed: random(0.65, 2.1),
+    ox: 0, oy: 0, vx: 0, vy: 0
+  };
+});
+const dust = Array.from({ length: 160 }, () => ({
+  x: Math.random(), y: Math.random(), vx: random(-0.012, 0.012),
+  vy: random(-0.023, -0.005), size: random(2, 7),
+  alpha: random(0.12, 0.44), angle: random(0, tau)
+}));
+
+function glowSprite(color) {
+  const sprite = document.createElement('canvas');
+  sprite.width = sprite.height = 48;
+  const brush = sprite.getContext('2d');
+  const gradient = brush.createRadialGradient(24, 24, 0, 24, 24, 24);
+  gradient.addColorStop(0, '#fff');
+  gradient.addColorStop(0.14, color);
+  gradient.addColorStop(0.37, color + '75');
+  gradient.addColorStop(0.7, color + '22');
+  gradient.addColorStop(1, color + '00');
+  brush.fillStyle = gradient;
+  brush.fillRect(0, 0, 48, 48);
+  return sprite;
+}
+function setPalette(key) {
+  const [main, secondary, highlight, ink] = palettes[key];
+  sprites = [main, secondary, highlight, '#fff2fc'].map(glowSprite);
+  root.style.setProperty('--accent', highlight);
+  root.style.setProperty('--ink', ink);
+  root.style.setProperty('--glow', main);
+}
+function resize() {
+  const bounds = scene.getBoundingClientRect();
+  width = Math.max(1, bounds.width);
+  height = Math.max(1, bounds.height);
+  dpr = devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.round(width * dpr));
+  canvas.height = Math.max(1, Math.round(height * dpr));
+  ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+  scale = Math.min(width * 0.77 / 32, height * 0.70 / 30, 24);
+  root.style.setProperty('--message-width', scale * 17 + 'px');
+  resizePending = false;
+}
+
+// Lub-dub: hai xung với thời gian co, nhả và biên độ riêng.
+function contraction(t, attack, end) {
+  if (t < 0 || t >= end) return 0;
+  if (t < attack) return smooth(t / attack);
+  const u = (t - attack) / (end - attack);
+  return (0.5 + 0.4 * Math.cos(Math.PI * u) + 0.1 * Math.cos(tau * u))
+    * (1 - smooth(u));
+}
+function wave(age, radius) {
+  if (age < 0 || age >= 0.48) return 0;
+  return (1 - smooth(Math.abs(radius - age / 0.40) / 0.27)) * (1 - smooth(age / 0.48));
+}
+function glow(tone, x, y, size, alpha) {
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(sprites[tone], x - size / 2, y - size / 2, size, size);
+}
+
+function draw(dt) {
+  const still = motion.matches;
+  const beat = still ? 0 : contraction(phase, 0.052, 0.23)
+    + 0.48 * contraction(phase - 0.25, 0.042, 0.21);
+  const pulse = 1 + 0.103 * beat;
+  message.style.transform = 'translate(-50%,-50%) scale(' + pulse.toFixed(4) + ')';
+
+  const follow = 1 - Math.exp(-dt * 9);
+  const targetX = pointer.active ? (pointer.y / height - 0.5) * 0.32 : 0;
+  const targetY = pointer.active ? (pointer.x / width - 0.5) * 0.36 : 0;
+  tiltX = still ? 0 : tiltX + (targetX - tiltX) * follow;
+  tiltY = still ? 0 : tiltY + (targetY - tiltY) * follow;
+  const sx = Math.sin(tiltX), cx = Math.cos(tiltX);
+  const sy = Math.sin(tiltY), cy = Math.cos(tiltY);
+  const influence = clamp(scale * 5.6, 45, 120);
+  const damping = Math.exp(-dt * 13);
+  const grainScale = clamp(scale / 14, 0.67, 1.65);
+
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#030305';
+  ctx.fillRect(0, 0, width, height);
+  ctx.globalCompositeOperation = 'lighter';
+
+  for (const speck of dust) {
+    speck.x = (speck.x + speck.vx * dt + 1) % 1;
+    speck.y = (speck.y + speck.vy * dt + 1) % 1;
+    glow(2, speck.x * width, speck.y * height, speck.size,
+      speck.alpha * (0.76 + 0.24 * Math.sin(clock * 1.7 + speck.angle)));
+  }
+
+  for (const p of heart) {
+    const shock = still ? 0 : wave(phase, p.r) + 0.42 * wave(phase - 0.25, p.r);
+    const expansion = pulse + 0.055 * shock;
+    const angle = clock * p.speed + p.angle;
+    const x = p.x * expansion + p.orbit * Math.cos(angle);
+    const y = p.y * expansion + p.orbit * 0.52 * Math.sin(angle);
+    const depth = p.z * cy - x * sy;
+    const perspective = 74 / (74 - (y * sx + depth * cx));
+    const px = width / 2 + (x * cy + p.z * sy) * scale * perspective;
+    const py = height / 2 + (y * cx - depth * sx) * scale * perspective;
+
+    let strength = 0, fx = 0, fy = 0;
+    if (pointer.active) {
+      const dx = px + p.ox - pointer.x;
+      const dy = py + p.oy - pointer.y;
+      const square = dx * dx + dy * dy;
+      if (square < influence * influence) {
+        const distance = Math.sqrt(square);
+        strength = 1 - distance / influence;
+        const force = 2200 * strength ** 2 / Math.max(3, distance);
+        fx = dx * force;
+        fy = dy * force;
+      }
+    }
+    if (still) {
+      p.ox = p.oy = p.vx = p.vy = 0;
+    } else {
+      // Lò xo giảm chấn đưa hạt về vị trí ban đầu.
+      p.vx = (p.vx + (fx - 76 * p.ox) * dt) * damping;
+      p.vy = (p.vy + (fy - 76 * p.oy) * dt) * damping;
+      p.ox += p.vx * dt;
+      p.oy += p.vy * dt;
+    }
+    glow(strength > 0.48 ? 3 : p.tone, px + p.ox, py + p.oy,
+      p.size * grainScale * perspective * (1 + 0.31 * beat + 0.25 * shock),
+      clamp(p.alpha * (0.72 + 0.33 * perspective + 0.30 * shock) + strength * 0.44, 0, 1));
+  }
+}
+
+function updatePointer(event) {
+  if (!event.isPrimary || (pointer.id !== null && pointer.id !== event.pointerId)) return;
+  pointer.x = event.clientX;
+  pointer.y = event.clientY;
+  pointer.active = true;
+}
+scene.addEventListener('pointerdown', event => {
+  if (!event.isPrimary) return;
+  pointer.id = event.pointerId;
+  scene.setPointerCapture(event.pointerId);
+  updatePointer(event);
+});
+scene.addEventListener('pointermove', updatePointer);
+function clearPointer(event) {
+  if (event && !event.isPrimary) return;
+  pointer.id = null;
+  pointer.active = false;
+}
+for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) {
+  scene.addEventListener(type, clearPointer);
+}
+window.addEventListener('blur', () => clearPointer());
+
+const status = document.querySelector('#status');
+const music = document.querySelector('#music');
+const musicButton = document.querySelector('#music-toggle');
+const pulseButton = document.querySelector('#pulse-toggle');
+let musicUrl;
+let audioContext;
+let pulseOn = false;
+
+// Giai điệu mẫu tạo tại chỗ. Không tải file âm thanh khi để trống src.
     function createMelody() {
       const notes = [
         [48, 55, 60, 64, 67, 72, 67, 64],
@@ -163,168 +314,139 @@
       wave.setUint32(40, length * 2, true);
       samples.forEach((sample, index) => wave.setInt16(44 + 2 * index, sample * 6500, true));
       return URL.createObjectURL(new Blob([wave.buffer], {type: 'audio/wav'}));
+
     }
 
-    musicButton.addEventListener('click', async () => {
-      if (!music.paused) {
-        music.pause();
-        return;
-      }
-      if (!music.hasAttribute('src')) music.src = createMelody();
-      try { await music.play(); }
-      catch { musicButton.textContent = '♫ Thử lại'; }
-    });
-    function syncMusic() {
-      musicButton.setAttribute('aria-pressed', String(!music.paused));
-      musicButton.textContent = music.paused ? '♫ Bật nhạc' : '♫ Tắt nhạc';
-    }
-    music.addEventListener('playing', syncMusic);
-    music.addEventListener('pause', syncMusic);
+music.volume = 0.42;
+musicButton.addEventListener('click', async () => {
+  if (!music.paused) {
+    music.pause();
+    return;
+  }
+  if (!music.getAttribute('src')) {
+    musicUrl = createMelody();
+    music.src = musicUrl;
+  }
+  try {
+    await music.play();
+    status.textContent = '';
+  } catch {
+    status.textContent = 'Chưa phát được nhạc. Hãy kiểm tra đường dẫn MP3 hoặc thử lại.';
+  }
+});
+function syncMusic() {
+  musicButton.setAttribute('aria-pressed', String(!music.paused));
+}
+music.addEventListener('playing', syncMusic);
+music.addEventListener('pause', syncMusic);
 
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    // Canvas adaptation of Wink196/Tym-TQ, PythonApplication2.py.
-    const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
-    // The right half runs from the central indentation to the rounded tip.
-    // Horizontal tangents at both ends make the mirrored joins smooth.
-    const contour = [
-      [[0, -81], [21, -81], [43, -147], [103, -147]],
-      [[103, -147], [148, -147], [174, -106], [174, -55]],
-      [[174, -55], [174, 40], [22, 180], [0, 180]]
-    ];
+function thump(secondary) {
+  if (!pulseOn || audioContext.state !== 'running') return;
+  const time = audioContext.currentTime;
+  for (const [from, to, volume, duration] of [
+    [secondary ? 56 : 73, 34, secondary ? 0.12 : 0.21, 0.15],
+    [secondary ? 108 : 126, 55, secondary ? 0.024 : 0.042, 0.09]
+  ]) {
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    oscillator.frequency.setValueAtTime(from, time);
+    oscillator.frequency.exponentialRampToValueAtTime(to, time + duration);
+    envelope.gain.setValueAtTime(0.0001, time);
+    envelope.gain.exponentialRampToValueAtTime(volume, time + 0.014);
+    envelope.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+    oscillator.connect(envelope);
+    envelope.connect(audioContext.destination);
+    oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
+    oscillator.start(time);
+    oscillator.stop(time + duration);
+  }
+}
+pulseButton.addEventListener('click', async () => {
+  if (pulseOn) {
+    pulseOn = false;
+    pulseButton.setAttribute('aria-pressed', 'false');
+    return;
+  }
+  try {
+    const AudioEngine = window.AudioContext || window.webkitAudioContext;
+    audioContext ??= new AudioEngine();
+    await audioContext.resume();
+    pulseOn = true;
+    pulseButton.setAttribute('aria-pressed', 'true');
+    status.textContent = '';
+  } catch {
+    status.textContent = 'Trình duyệt chưa phát được tiếng nhịp tim.';
+  }
+});
 
-    function bezier(a, b, c, d, t) {
-      const u = 1 - t;
-      return u ** 3 * a + 3 * u ** 2 * t * b + 3 * u * t ** 2 * c + t ** 3 * d;
-    }
+const bpmInput = document.querySelector('#bpm');
+bpmInput.addEventListener('input', () => {
+  bpm = bpmInput.valueAsNumber;
+  document.querySelector('#bpm-value').value = bpm + ' BPM';
+});
+const messageInput = document.querySelector('#message-input');
+try {
+  messageInput.value = localStorage.getItem('li-xun-message')
+    ?? localStorage.getItem('heart-message') ?? '';
+} catch {}
+function updateMessage() {
+  message.textContent = messageInput.value.trim() || '[Tên hoặc lời nhắn]';
+}
+messageInput.addEventListener('input', () => {
+  updateMessage();
+  try { localStorage.setItem('li-xun-message', messageInput.value); } catch {}
+});
+updateMessage();
+document.querySelector('#palette').addEventListener('change', event => setPalette(event.target.value));
 
-    function outline(samples) {
-      const points = new Map();
-      for (let i = 0; i < samples; i++) {
-        const [start, first, second, end] = contour[randomInt(0, contour.length - 1)];
-        const t = Math.random();
-        const side = Math.random() < 0.5 ? -1 : 1;
-        const x = Math.round(side * bezier(start[0], first[0], second[0], end[0], t));
-        const y = Math.round(bezier(start[1], first[1], second[1], end[1], t));
-        points.set(x + ',' + y, [x, y]);
-      }
-      return [...points.values()];
-    }
-
-    function diffuse(point, spread) {
-      return point.map(value => value * (1 + spread * Math.log(1 - Math.random())));
-    }
-
-    const rim = outline(2200);
-    const edge = rim.flatMap(p => Array.from({length: 3}, () => diffuse(p, 0.05)));
-    const core = Array.from({length: 4000}, () => diffuse(rim[randomInt(0, rim.length - 1)], 0.17));
-    let paused = reducedMotion.matches;
-
-    function paint(brush, points, jitter, maxSize) {
-      for (const [x, y] of points) {
-        const size = randomInt(1, maxSize);
-        brush.fillRect(Math.round(x) + randomInt(-jitter, jitter),
-          Math.round(y) + randomInt(-jitter, jitter), size, size);
-      }
-    }
-
-    function updatePlayback() {
-      button.textContent = paused ? 'Phát hiệu ứng' : 'Tạm dừng';
-      heart.classList.toggle('playing', !paused && !document.hidden);
-    }
-
-    button.addEventListener('click', () => {
-      paused = !paused;
-      updatePlayback();
-    });
-    reducedMotion.addEventListener('change', (event) => {
-      paused = event.matches;
-      updatePlayback();
-    });
-    document.addEventListener('visibilitychange', updatePlayback);
-
-    if (particles) {
-      particles.translate(240, 216);
-      particles.fillStyle = '#f78bb6';
-
-      // Start each halo grain on the rim, with a continuous falloff into the dust.
-      for (let i = 0; i < 5400; i++) {
-        const [x, y] = rim[randomInt(0, rim.length - 1)];
-        const distance = Math.random() ** 2;
-        const spread = 0.97 + 0.18 * distance;
-        particles.fillStyle = i % 3 === 0 ? '#b574e9' : '#f783b1';
-        particles.globalAlpha = 0.57 - 0.45 * distance;
-        const size = randomInt(1, 2);
-        particles.fillRect(x * spread + randomInt(-7, 7),
-          y * spread + randomInt(-7, 7), size, size);
-      }
-
-      particles.fillStyle = '#e97bb9';
-      particles.globalAlpha = 0.56;
-      paint(particles, core, 1, 2);
-      particles.globalAlpha = 0.78;
-      paint(particles, edge, 2, 2);
-      particles.fillStyle = '#ffa0c3';
-      particles.shadowColor = '#f456b9';
-      particles.shadowBlur = 4;
-      paint(particles, rim, 3, 3);
-
-      const interaction = heart.querySelector('.interaction');
-      const light = interaction.getContext('2d');
-      if (light) {
-        let pointer = null;
-        let pending = 0;
-        function drawInteraction() {
-          pending = 0;
-          light.clearRect(0, 0, 480, 480);
-          if (!pointer) return;
-          const bounds = interaction.getBoundingClientRect();
-          const x = (pointer.clientX - bounds.left) * 480 / bounds.width;
-          const y = (pointer.clientY - bounds.top) * 480 / bounds.height;
-          light.fillStyle = '#ffe0f4';
-          for (const [px, py] of reactiveGrains) {
-            const dx = px - x;
-            const dy = py - y;
-            const distance = dx * dx + dy * dy;
-            if (distance >= 42 ** 2) continue;
-            const strength = 1 - Math.sqrt(distance) / 42;
-            light.globalAlpha = strength * 0.9;
-            light.fillRect(px + dx * strength * 0.36, py + dy * strength * 0.36, 2.5, 2.5);
-          }
-        }
-        const reactiveGrains = [...rim, ...edge, ...core].map(([x, y]) => [x + 240, y + 216]);
-        heart.addEventListener('pointermove', event => {
-          pointer = event;
-          if (!pending) pending = requestAnimationFrame(drawInteraction);
-        });
-        heart.addEventListener('pointerleave', () => {
-          pointer = null;
-          light.clearRect(0, 0, 480, 480);
-        });
-      }
-
-      // Give each moving grain an independent ellipse in the heart's coordinate space.
-      const satellites = document.createDocumentFragment();
-      for (let i = 0; i < 56; i++) {
-        const [x, y] = i % 3 === 0
-          ? core[randomInt(0, core.length - 1)]
-          : rim[randomInt(0, rim.length - 1)];
-        const grain = document.createElement('span');
-        grain.className = 'satellite';
-        grain.setAttribute('aria-hidden', 'true');
-        grain.style.left = `${(240 + x) / 4.8}%`;
-        grain.style.top = `${(216 + y) / 4.8}%`;
-        grain.style.setProperty('--radius', `clamp(3px, ${randomInt(7, 16) / 10}vmin, 14px)`);
-        grain.style.setProperty('--period', `${randomInt(25, 53) / 10}s`);
-        grain.style.setProperty('--delay', `-${randomInt(0, 50) / 10}s`);
-        grain.style.setProperty('--angle', `${randomInt(0, 359)}deg`);
-        grain.style.setProperty('--turn', i % 2 === 0 ? '1turn' : '-1turn');
-        satellites.append(grain);
-      }
-      heart.append(satellites);
-
-      button.hidden = false;
-      updatePlayback();
-    }
-  </script>
+// Dựng tối đa 60 khung hình/giây. Nhịp dùng thời gian thực, lò xo dùng bước có giới hạn.
+const interval = 1000 / 60;
+function animate(now) {
+  if (!nextFrame || now + 0.8 >= nextFrame) {
+    nextFrame = nextFrame ? Math.max(nextFrame + interval, now + 1) : now + interval;
+    const elapsed = lastTime ? Math.min((now - lastTime) / 1000, 0.1) : 0;
+    lastTime = now;
+    if (resizePending || dpr !== (devicePixelRatio || 1)) resize();
+    const previous = phase;
+    phase = (phase + elapsed * bpm / 60) % 1;
+    if (phase < previous) thump(false);
+    if ((previous < 0.25 || phase < previous) && phase >= 0.25) thump(true);
+    const dt = motion.matches ? 0 : Math.min(elapsed, 0.034);
+    clock += dt;
+    draw(dt);
+  }
+  frame = requestAnimationFrame(animate);
+}
+function syncAnimation() {
+  cancelAnimationFrame(frame);
+  lastTime = nextFrame = 0;
+  if (ctx && !document.hidden) frame = requestAnimationFrame(animate);
+}
+window.addEventListener('resize', () => { resizePending = true; });
+document.addEventListener('visibilitychange', syncAnimation);
+window.addEventListener('pagehide', event => {
+  cancelAnimationFrame(frame);
+  music.pause();
+  if (event.persisted) {
+    audioContext?.suspend().catch(() => {});
+  } else {
+    if (musicUrl) URL.revokeObjectURL(musicUrl);
+    audioContext?.close().catch(() => {});
+  }
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) {
+    if (pulseOn) audioContext?.resume().catch(() => {});
+    syncAnimation();
+  }
+});
+if (ctx) {
+  setPalette('pink');
+  syncAnimation();
+} else {
+  status.textContent = 'Trình duyệt chưa hỗ trợ Canvas 2D.';
+  document.querySelector('.toolbar').open = true;
+}
+</script>
 </body>
 </html>
