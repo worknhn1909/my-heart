@@ -34,6 +34,11 @@ button,select,input[type=text] { min-width:0; min-height:37px; padding:6px 9px;
   border:1px solid #ffe2f436; border-radius:8px; background:#291e30; color:inherit; }
 button { cursor:pointer; }
 button[aria-pressed=true] { border-color:var(--accent); color:var(--ink); }
+#custom-color-field[hidden] { display:none; }
+#custom-color {
+  width:100%; height:36px; padding:3px; cursor:pointer;
+  border:1px solid #ffe2f436; border-radius:8px; background:#291e30;
+}
 input[type=range] { width:100%; margin:0; accent-color:var(--accent); }
 :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
 #status { margin:0; color:var(--ink); }
@@ -55,7 +60,12 @@ noscript { position:fixed; bottom:18px; left:18px; }
         <option value="ice">Xanh Băng Giá</option>
         <option value="ruby">Đỏ Ruby</option>
         <option value="gold">Vàng Ánh Kim</option>
+        <option value="custom">Màu tùy chỉnh</option>
       </select>
+    </label>
+    <label id="custom-color-field" for="custom-color" hidden>
+      Chọn màu
+      <input id="custom-color" type="color" value="#f34b80">
     </label>
     <label for="bpm">
       <span class="row">Nhịp tim <output for="bpm" id="bpm-value">75 BPM</output></span>
@@ -444,9 +454,19 @@ function createGrainBed(main, secondary) {
   return layer;
 }
 
-function setPalette(key) {
-  const [main, secondary, highlight, ink] = palettes[key];
-  sprites = [main, secondary, highlight, '#fff2fc'].map(glowSprite);
+function blendColor(hex, target, amount) {
+  const channels = hex.slice(1).match(/../g);
+  return '#' + channels.map(channel => {
+    const value = parseInt(channel, 16);
+    return Math.round(value + (target - value) * amount).toString(16).padStart(2, '0');
+  }).join('');
+}
+
+function setPalette(key, color) {
+  const [main, secondary, highlight, ink] = key === 'custom'
+    ? [color, blendColor(color, 0, 0.26), blendColor(color, 255, 0.36), blendColor(color, 255, 0.78)]
+    : palettes[key];
+  sprites = [main, secondary, highlight, key === 'custom' ? ink : '#fff2fc'].map(glowSprite);
   grainBed = createGrainBed(main, secondary);
   root.style.setProperty('--accent', highlight);
   root.style.setProperty('--ink', ink);
@@ -697,7 +717,29 @@ bpmInput.addEventListener('input', () => {
   bpm = bpmInput.valueAsNumber;
   document.querySelector('#bpm-value').value = bpm + ' BPM';
 });
-document.querySelector('#palette').addEventListener('change', event => setPalette(event.target.value));
+const paletteInput = document.querySelector('#palette');
+const customColor = document.querySelector('#custom-color');
+const customColorField = document.querySelector('#custom-color-field');
+let colorPreviewTimer;
+let appliedColor;
+
+function applyPalette() {
+  clearTimeout(colorPreviewTimer);
+  const key = paletteInput.value;
+  const color = customColor.value;
+  customColorField.hidden = key !== 'custom';
+  if (key === 'custom' && appliedColor === color) return;
+  appliedColor = key === 'custom' ? color : undefined;
+  setPalette(key, color);
+}
+
+paletteInput.addEventListener('change', applyPalette);
+customColor.addEventListener('input', () => {
+  // Coalesce updates because each color change rebuilds the cached grain texture.
+  clearTimeout(colorPreviewTimer);
+  colorPreviewTimer = setTimeout(applyPalette, 80);
+});
+customColor.addEventListener('change', applyPalette);
 
 const nameInput = document.querySelector('#name-input');
 const fontInput = document.querySelector('#name-font');
@@ -789,7 +831,7 @@ window.addEventListener('pageshow', event => {
   }
 });
 if (ctx) {
-  setPalette('pink');
+  applyPalette();
   syncAnimation();
 } else {
   status.textContent = 'Trình duyệt chưa hỗ trợ Canvas 2D.';
