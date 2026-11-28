@@ -321,7 +321,7 @@ function densityWeight(x, y) {
   const separation = 1 - smooth(Math.abs(offset - 5.7) / 2.7);
   const center = 1 - smooth((offset + 24) / 15);
   const satellite = smooth((offset - 8.4) / 3.6);
-  return 1 - 0.56 * separation - 0.17 * center + 0.30 * satellite;
+  return 1 - 0.70 * separation - 0.04 * center + 0.55 * satellite;
 }
 
 const cumulativeDensity = new Float32Array(density.length);
