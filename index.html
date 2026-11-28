@@ -93,7 +93,7 @@ const palettes = {
 let sprites = [];
 let width = 1, height = 1, scale = 1, dpr = 0;
 let resizePending = true;
-let tiltX = 0, tiltY = 0, phase = 0, clock = 0, bpm = 75;
+let phase = 0, clock = 0, bpm = 75;
 let lastTime = 0, nextFrame = 0, frame = 0;
 const pointer = { x: 0, y: 0, active: false, id: null };
 
@@ -419,13 +419,6 @@ function draw(dt) {
     message.style.transform = 'translate(-50%,-50%) scale(' + pulse.toFixed(4) + ')';
   }
 
-  const follow = 1 - Math.exp(-dt * 9);
-  const targetX = pointer.active ? (pointer.y / height - 0.5) * 0.32 : 0;
-  const targetY = pointer.active ? (pointer.x / width - 0.5) * 0.36 : 0;
-  tiltX = still ? 0 : tiltX + (targetX - tiltX) * follow;
-  tiltY = still ? 0 : tiltY + (targetY - tiltY) * follow;
-  const sx = Math.sin(tiltX), cx = Math.cos(tiltX);
-  const sy = Math.sin(tiltY), cy = Math.cos(tiltY);
   const influence = clamp(scale * 5.6, 45, 120);
   const damping = Math.exp(-dt * 13);
   const grainScale = clamp(scale / 14, 0.67, 1.65);
@@ -449,10 +442,9 @@ function draw(dt) {
     const angle = clock * p.speed + p.angle;
     const x = p.x * expansion + p.orbit * Math.cos(angle);
     const y = p.y * expansion + p.orbit * 0.52 * Math.sin(angle);
-    const depth = p.z * cy - x * sy;
-    const perspective = 74 / (74 - (y * sx + depth * cx));
-    const px = width / 2 + (x * cy + p.z * sy) * scale * perspective;
-    const py = height / 2 + (y * cx - depth * sx) * scale * perspective;
+    const perspective = 74 / (74 - p.z);
+    const px = width / 2 + x * scale * perspective;
+    const py = height / 2 + y * scale * perspective;
 
     let strength = 0, fx = 0, fy = 0;
     if (pointer.active) {
