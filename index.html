@@ -31,19 +31,21 @@
       width: 100%;
       height: 100%;
     }
-    .grain-drift {
-      animation: drift 3.2s ease-in-out infinite alternate paused;
-    }
-    .grain-drift.reverse {
-      animation-direction: alternate-reverse;
-      animation-duration: 4.1s;
+    .satellite {
+      position: absolute;
+      width: clamp(1px, 0.32vw, 3px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #ffb5c1;
+      box-shadow: 0 0 4px #ff8199;
+      opacity: 0.78;
+      animation: orbit var(--period) linear var(--delay) infinite paused;
     }
     .heart.playing,
-    .heart.playing .grain-drift { animation-play-state: running; }
-    @keyframes drift {
-      0% { transform: translate(-0.55%, 0.3%); opacity: 0.72; }
-      48% { transform: translate(0.1%, -0.55%); opacity: 1; }
-      100% { transform: translate(0.55%, 0.15%); opacity: 0.8; }
+    .heart.playing .satellite { animation-play-state: running; }
+    @keyframes orbit {
+      from { transform: rotate(var(--angle)) scaleY(0.48) rotate(0turn) translateX(var(--radius)); }
+      to { transform: rotate(var(--angle)) scaleY(0.48) rotate(var(--turn)) translateX(var(--radius)); }
     }
     @keyframes heartbeat {
       0%, 100% { transform: scale(1); }
@@ -76,8 +78,6 @@
   <main aria-label="Trái tim Lý Tuân">
     <div class="heart" role="img" aria-label="Các hạt sáng hồng tạo thành một trái tim đang đập">
       <canvas class="particles" width="480" height="480" aria-hidden="true"></canvas>
-      <canvas class="grain-drift" width="480" height="480" aria-hidden="true"></canvas>
-      <canvas class="grain-drift reverse" width="480" height="480" aria-hidden="true"></canvas>
     </div>
     <div class="controls"><button type="button" hidden>Tạm dừng</button></div>
     <noscript>Bật JavaScript để xem hiệu ứng trái tim.</noscript>
@@ -167,17 +167,25 @@
       particles.globalAlpha = 0.78;
       paint(particles, edge, 2, 2);
       paint(particles, rim, 3, 3);
-      // Render the sparse drifting grains once, then move them with CSS.
-      for (const layer of heart.querySelectorAll('.grain-drift')) {
-        const brush = layer.getContext('2d');
-        if (!brush) continue;
-        brush.translate(240, 216);
-        brush.fillStyle = '#ffafba';
-        brush.globalAlpha = 0.65;
-        const grains = Array.from({length: 180}, () =>
-          diffuse(rim[randomInt(0, rim.length - 1)], 0.10));
-        paint(brush, grains, 9, 2);
+      // Give each moving grain an independent ellipse in the heart's coordinate space.
+      const satellites = document.createDocumentFragment();
+      for (let i = 0; i < 56; i++) {
+        const [x, y] = i % 3 === 0
+          ? core[randomInt(0, core.length - 1)]
+          : rim[randomInt(0, rim.length - 1)];
+        const grain = document.createElement('span');
+        grain.className = 'satellite';
+        grain.setAttribute('aria-hidden', 'true');
+        grain.style.left = `${(240 + x) / 4.8}%`;
+        grain.style.top = `${(216 + y) / 4.8}%`;
+        grain.style.setProperty('--radius', `clamp(3px, ${randomInt(7, 16) / 10}vmin, 14px)`);
+        grain.style.setProperty('--period', `${randomInt(25, 53) / 10}s`);
+        grain.style.setProperty('--delay', `-${randomInt(0, 50) / 10}s`);
+        grain.style.setProperty('--angle', `${randomInt(0, 359)}deg`);
+        grain.style.setProperty('--turn', i % 2 === 0 ? '1turn' : '-1turn');
+        satellites.append(grain);
       }
+      heart.append(satellites);
 
       button.hidden = false;
       updatePlayback();
