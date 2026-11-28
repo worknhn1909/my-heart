@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#110f19">
 <title>Trái tim Lý Tuân</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600&amp;family=Cormorant+Garamond:ital,wght@1,600&amp;family=Dancing+Script:wght@600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;900&amp;family=Cormorant+Garamond:ital,wght@1,600&amp;family=Dancing+Script:wght@600&amp;family=Oswald:wght@600&amp;family=Playfair+Display:wght@700&amp;family=Roboto+Mono:wght@600&amp;display=swap">
 <style>
 :root { color-scheme:dark; --accent:#ff83bd; --ink:#ffe4f2; --glow:#ff478e; font:14px system-ui,sans-serif; }
 * { box-sizing:border-box; }
@@ -16,7 +16,7 @@ canvas { display:block; width:100%; height:100%; }
   position:absolute; top:50%; left:50%; width:var(--name-width,46vw); margin:0;
   translate:-50% -50%; scale:var(--name-pulse,1); pointer-events:none;
   color:var(--ink); text-shadow:0 0 10px var(--glow),0 0 22px var(--glow);
-  font:600 var(--name-size,32px)/1.08 var(--name-font,"Cormorant Garamond",Georgia,serif);
+  font:var(--name-weight,600) var(--name-size,32px)/1.15 var(--name-font,"Cormorant Garamond",Georgia,serif);
   font-style:var(--name-style,italic); text-align:center; text-wrap:balance;
   overflow-wrap:anywhere; max-height:40dvh; overflow:hidden;
 }
@@ -66,10 +66,14 @@ noscript { position:fixed; bottom:18px; left:18px; }
     </label>
     <label for="name-font">Phông chữ
       <select id="name-font">
-        <option value="cormorant">Cormorant Garamond</option>
-        <option value="dancing">Dancing Script</option>
-        <option value="vietnam">Be Vietnam Pro</option>
-        <option value="georgia">Georgia</option>
+        <option value="vietnam">Hiện đại · Be Vietnam Pro</option>
+        <option value="bold">Chữ đậm · Be Vietnam Pro</option>
+        <option value="condensed">Chữ hẹp · Oswald</option>
+        <option value="mono">Máy đánh chữ · Roboto Mono</option>
+        <option value="dancing">Viết tay · Dancing Script</option>
+        <option value="editorial">Tạp chí · Playfair Display</option>
+        <option value="cormorant" selected>Thanh lịch · Cormorant Garamond</option>
+        <option value="georgia">Cổ điển · Georgia</option>
       </select>
     </label>
     <label for="name-size">
@@ -700,10 +704,14 @@ const fontInput = document.querySelector('#name-font');
 const sizeInput = document.querySelector('#name-size');
 const sizeOutput = document.querySelector('#name-size-value');
 const nameFonts = new Map([
-  ['cormorant', '"Cormorant Garamond", Georgia, serif'],
-  ['dancing', '"Dancing Script", cursive'],
-  ['vietnam', '"Be Vietnam Pro", system-ui, sans-serif'],
-  ['georgia', 'Georgia, serif']
+  ['vietnam', { family: '"Be Vietnam Pro", system-ui, sans-serif' }],
+  ['bold', { family: '"Be Vietnam Pro", system-ui, sans-serif', weight: 900 }],
+  ['condensed', { family: 'Oswald, "Arial Narrow", sans-serif' }],
+  ['mono', { family: '"Roboto Mono", "Courier New", monospace' }],
+  ['dancing', { family: '"Dancing Script", cursive' }],
+  ['editorial', { family: '"Playfair Display", Georgia, serif', weight: 700 }],
+  ['cormorant', { family: '"Cormorant Garamond", Georgia, serif', style: 'italic' }],
+  ['georgia', { family: 'Georgia, serif' }]
 ]);
 
 try {
@@ -719,8 +727,10 @@ function updateName() {
   const text = nameInput.value.trim();
   heartName.textContent = text;
   heartName.hidden = !text;
-  heartName.style.setProperty('--name-font', nameFonts.get(fontInput.value));
-  heartName.style.setProperty('--name-style', fontInput.value === 'cormorant' ? 'italic' : 'normal');
+  const font = nameFonts.get(fontInput.value);
+  heartName.style.setProperty('--name-font', font.family);
+  heartName.style.setProperty('--name-style', font.style ?? 'normal');
+  heartName.style.setProperty('--name-weight', font.weight ?? 600);
   const size = sizeInput.value + ' px';
   heartName.style.setProperty('--name-size', sizeInput.value + 'px');
   sizeOutput.value = size;
