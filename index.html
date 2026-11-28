@@ -85,7 +85,7 @@ const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 
 // Bốn bảng màu. Ba màu đầu dành cho hạt, màu cuối dành cho chữ.
 const palettes = {
-  pink: ['#ff4b91', '#e33c83', '#ff9ec4', '#ffe4f2'],
+  pink: ['#ff4b91', '#d32b71', '#ff86b4', '#ffe4f2'],
   ice: ['#52d9ff', '#638af9', '#8eeaff', '#e0faff'],
   ruby: ['#ff295a', '#c42b56', '#ff7775', '#ffe0e4'],
   gold: ['#ffaf3f', '#d77130', '#ffda83', '#fff1cc']
@@ -275,65 +275,10 @@ const density = atob([
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
 ].join(''));
-// Find the bright border in each direction from the center of the reference.
-const rimBins = 96;
-const radialBins = 96;
-const radialLight = new Float32Array(rimBins * radialBins);
-const rimRadius = new Float32Array(rimBins);
-
-function rimSector(x, y) {
-  return Math.floor((Math.atan2(y, x) + Math.PI) * rimBins / tau) % rimBins;
-}
-
-for (let i = 0; i < density.length; i++) {
-  const x = i % densityWidth + 0.5 - 63;
-  const y = Math.floor(i / densityWidth) + 0.5 - 62;
-  const radius = Math.floor(Math.hypot(x, y));
-  const light = density.charCodeAt(i) / 255;
-  radialLight[rimSector(x, y) * radialBins + radius] += light * light;
-}
-for (let sector = 0; sector < rimBins; sector++) {
-  let best = 0;
-  for (let radius = 18; radius < radialBins - 2; radius++) {
-    let light = 0;
-    for (let angle = -1; angle <= 1; angle++) {
-      const offset = ((sector + angle + rimBins) % rimBins) * radialBins;
-      light += radialLight[offset + radius - 1] + 2 * radialLight[offset + radius]
-        + radialLight[offset + radius + 1];
-    }
-    if (light > best) {
-      best = light;
-      rimRadius[sector] = radius + 0.5;
-    }
-  }
-}
-
-// Interpolate the measured contour and feather the boundaries between the grains.
-const smoothRim = rimRadius.map((radius, i) =>
-  (rimRadius[(i + rimBins - 2) % rimBins]
-    + 2 * rimRadius[(i + rimBins - 1) % rimBins] + 3 * radius
-    + 2 * rimRadius[(i + 1) % rimBins] + rimRadius[(i + 2) % rimBins]) / 9);
-
-function rimOffset(x, y) {
-  const sector = ((Math.atan2(y, x) + Math.PI) * rimBins / tau + rimBins) % rimBins;
-  const first = Math.floor(sector);
-  const radius = smoothRim[first]
-    + (smoothRim[(first + 1) % rimBins] - smoothRim[first]) * (sector - first);
-  return Math.hypot(x, y) - radius;
-}
-
 const cumulativeDensity = new Float32Array(density.length);
 let totalDensity = 0;
 for (let i = 0; i < density.length; i++) {
-  const value = density.charCodeAt(i);
-  const x = i % densityWidth + 0.5 - 63;
-  const y = Math.floor(i / densityWidth) + 0.5 - 62;
-  const offset = rimOffset(x, y);
-  const rim = 1 - smooth(Math.abs(offset) / 4.4);
-  const interior = 1 - smooth((offset + 10) / 4);
-  const outerDust = 0.25 * smooth((offset - 4) / 4);
-  totalDensity += Math.max(0, value - 1) ** 0.76
-    * (0.12 + 1.3 * rim + 1.14 * interior + outerDust);
+  totalDensity += Math.max(0, density.charCodeAt(i) - 1) ** 0.78;
   cumulativeDensity[i] = totalDensity;
 }
 
@@ -351,21 +296,12 @@ const heart = Array.from({ length: 10500 }, () => {
   const x = (lo % densityWidth + Math.random() - 63) / 3.94;
   const y = (Math.floor(lo / densityWidth) + Math.random() - 62) / 3.94;
   const r = Math.hypot(x, y) / 18;
-  const offset = rimOffset(x * 3.94, y * 3.94);
-  const border = Math.abs(offset) < 3.9;
-  const inside = offset < -3.9;
-  const shimmerPhase = Math.atan2(y, x) * 4 + random(-0.72, 0.72);
-  const separation = inside ? 0.23 + 0.77 * smooth((-offset - 4.6) / 4) : 1;
   return {
-    x, y, z: border ? random(-0.32, 0.32) : random(-1.3, 1.3), r, border,
-    shimmerPhase,
-    size: border ? random(2.5, 4.5) : random(2.2, 4.3),
-    alpha: border ? random(0.68, 0.94) : inside
-      ? (random(0.32, 0.59) + intensity * 0.13) * separation
-      : random(0.16, 0.44),
-    tone: border ? (Math.random() < 0.68 ? 2 : 0) : inside ? 1 : 0,
-    angle: random(0, tau), orbit: border ? random(0.055, 0.24) : random(0.12, 0.66),
-    speed: border ? random(1.3, 2.9) : random(0.42, 1.4),
+    x, y, z: random(-1.3, 1.3), r,
+    size: random(2.8, 4.8) + intensity * 0.7,
+    alpha: random(0.44, 0.78) + intensity * 0.19,
+    tone: Math.random() < 0.22 + 0.4 * intensity ? 2 : 0,
+    angle: random(0, tau), orbit: random(0.025, 0.24), speed: random(0.65, 2.1),
     ox: 0, oy: 0, vx: 0, vy: 0
   };
 });
@@ -489,12 +425,9 @@ function draw(dt) {
       p.ox += p.vx * dt;
       p.oy += p.vy * dt;
     }
-    const glint = p.border && !still
-      ? Math.max(0, Math.sin(clock * 2.2 + p.shimmerPhase)) ** 5 : 0;
-    glow(strength > 0.48 || glint > 0.84 ? 3 : p.tone, px + p.ox, py + p.oy,
-      p.size * grainScale * perspective * (1 + 0.45 * brightness + 0.05 * shock + 0.16 * glint),
-      clamp(p.alpha * (0.72 + 0.33 * perspective + 0.10 * shock) + 0.15 * glint
-        + strength * 0.44, 0, 1));
+    glow(strength > 0.48 ? 3 : p.tone, px + p.ox, py + p.oy,
+      p.size * grainScale * perspective * (1 + 0.45 * brightness + 0.05 * shock),
+      clamp(p.alpha * (0.72 + 0.33 * perspective + 0.10 * shock) + strength * 0.44, 0, 1));
   }
 }
 
