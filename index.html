@@ -52,6 +52,24 @@
       24% { transform: scale(0.965); }
       66% { transform: scale(1.045); }
     }
+    .message {
+      position: absolute;
+      top: 48%;
+      left: 50%;
+      translate: -50% -50%;
+      width: 48%;
+      color: #ffe2f0;
+      background: transparent;
+      border: 0;
+      border-radius: 0.3em;
+      text-align: center;
+      font: italic clamp(12px, 3.5vmin, 34px) Georgia, serif;
+      text-shadow: 0 0 8px #fb82c5, 0 0 22px #c85af0;
+    }
+    .message::placeholder { color: inherit; opacity: 0.9; }
+    .message:focus-visible { outline: 1px solid #fba7d2; }
+    .music { position: absolute; top: 16px; right: 16px; }
+    .satellite { pointer-events: none; }
     .controls {
       position: absolute;
       bottom: max(24px, env(safe-area-inset-bottom));
@@ -76,16 +94,93 @@
 </head>
 <body>
   <main aria-label="Trái tim Lý Tuân">
-    <div class="heart" role="img" aria-label="Các hạt sáng hồng tạo thành một trái tim đang đập">
+    <div class="heart" role="group" aria-label="Các hạt sáng hồng tạo thành một trái tim đang đập">
       <canvas class="particles" width="480" height="480" aria-hidden="true"></canvas>
+      <canvas class="interaction" width="480" height="480" aria-hidden="true"></canvas>
+      <input class="message" type="text" maxlength="100"
+        aria-label="Tên hoặc lời nhắn của bạn" placeholder="[Điền tên hoặc lời nhắn của bạn]">
     </div>
     <div class="controls"><button type="button" hidden>Tạm dừng</button></div>
+    <button class="music" type="button" aria-pressed="false">♫ Bật nhạc</button>
+    <!-- Set src="nhac-nen.mp3" here to replace the built-in melody. -->
+    <audio id="music" loop preload="none"></audio>
     <noscript>Bật JavaScript để xem hiệu ứng trái tim.</noscript>
   </main>
   <script>
     const heart = document.querySelector('.heart');
     const particles = heart.querySelector('.particles').getContext('2d');
-    const button = document.querySelector('button');
+    const button = document.querySelector('.controls button');
+    const message = document.querySelector('.message');
+    try {
+      message.value = localStorage.getItem('heart-message') || '';
+      message.addEventListener('input', () => {
+        try { localStorage.setItem('heart-message', message.value); } catch {}
+      });
+    } catch {}
+
+    const music = document.querySelector('#music');
+    const musicButton = document.querySelector('.music');
+    music.volume = 0.45;
+
+    function createMelody() {
+      const notes = [
+        [48, 55, 60, 64, 67, 72, 67, 64],
+        [45, 52, 57, 60, 64, 69, 64, 60],
+        [41, 48, 53, 57, 60, 65, 60, 57],
+        [43, 50, 55, 59, 62, 67, 62, 59]
+      ].flat();
+      const rate = 16000;
+      const beat = 7200;
+      const length = notes.length * beat;
+      const samples = new Float32Array(length);
+      notes.forEach((note, index) => {
+        const frequency = 440 * 2 ** ((note - 69) / 12);
+        for (let i = 0; i < beat * 3; i++) {
+          const time = i / rate;
+          const envelope = Math.min(1, time / 0.025)
+            * Math.exp(-3.6 * time) * Math.min(1, (beat * 3 - i) / 1600);
+          const phase = 2 * Math.PI * frequency * time;
+          samples[(index * beat + i) % length] += envelope
+            * (Math.sin(phase) + 0.17 * Math.sin(phase * 2));
+        }
+      });
+
+      const wave = new DataView(new ArrayBuffer(44 + length * 2));
+      const label = (offset, value) => {
+        for (let i = 0; i < value.length; i++) wave.setUint8(offset + i, value.charCodeAt(i));
+      };
+      label(0, 'RIFF');
+      wave.setUint32(4, 36 + length * 2, true);
+      label(8, 'WAVEfmt ');
+      wave.setUint32(16, 16, true);
+      wave.setUint16(20, 1, true);
+      wave.setUint16(22, 1, true);
+      wave.setUint32(24, rate, true);
+      wave.setUint32(28, rate * 2, true);
+      wave.setUint16(32, 2, true);
+      wave.setUint16(34, 16, true);
+      label(36, 'data');
+      wave.setUint32(40, length * 2, true);
+      samples.forEach((sample, index) => wave.setInt16(44 + 2 * index, sample * 6500, true));
+      return URL.createObjectURL(new Blob([wave.buffer], {type: 'audio/wav'}));
+    }
+
+    musicButton.addEventListener('click', async () => {
+      if (!music.paused) {
+        music.pause();
+        return;
+      }
+      if (!music.hasAttribute('src')) music.src = createMelody();
+      try { await music.play(); }
+      catch { musicButton.textContent = '♫ Thử lại'; }
+    });
+    function syncMusic() {
+      musicButton.setAttribute('aria-pressed', String(!music.paused));
+      musicButton.textContent = music.paused ? '♫ Bật nhạc' : '♫ Tắt nhạc';
+    }
+    music.addEventListener('playing', syncMusic);
+    music.addEventListener('pause', syncMusic);
+
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     // Canvas adaptation of Wink196/Tym-TQ, PythonApplication2.py.
     const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
@@ -149,24 +244,64 @@
 
     if (particles) {
       particles.translate(240, 216);
-      particles.fillStyle = '#f76070';
+      particles.fillStyle = '#f78bb6';
 
       // Start each halo grain on the rim, with a continuous falloff into the dust.
       for (let i = 0; i < 5400; i++) {
         const [x, y] = rim[randomInt(0, rim.length - 1)];
         const distance = Math.random() ** 2;
         const spread = 0.97 + 0.18 * distance;
+        particles.fillStyle = i % 3 === 0 ? '#b574e9' : '#f783b1';
         particles.globalAlpha = 0.57 - 0.45 * distance;
         const size = randomInt(1, 2);
         particles.fillRect(x * spread + randomInt(-7, 7),
           y * spread + randomInt(-7, 7), size, size);
       }
 
+      particles.fillStyle = '#e97bb9';
       particles.globalAlpha = 0.56;
       paint(particles, core, 1, 2);
       particles.globalAlpha = 0.78;
       paint(particles, edge, 2, 2);
+      particles.fillStyle = '#ffa0c3';
+      particles.shadowColor = '#f456b9';
+      particles.shadowBlur = 4;
       paint(particles, rim, 3, 3);
+
+      const interaction = heart.querySelector('.interaction');
+      const light = interaction.getContext('2d');
+      if (light) {
+        let pointer = null;
+        let pending = 0;
+        function drawInteraction() {
+          pending = 0;
+          light.clearRect(0, 0, 480, 480);
+          if (!pointer) return;
+          const bounds = interaction.getBoundingClientRect();
+          const x = (pointer.clientX - bounds.left) * 480 / bounds.width;
+          const y = (pointer.clientY - bounds.top) * 480 / bounds.height;
+          light.fillStyle = '#ffe0f4';
+          for (const [px, py] of reactiveGrains) {
+            const dx = px - x;
+            const dy = py - y;
+            const distance = dx * dx + dy * dy;
+            if (distance >= 42 ** 2) continue;
+            const strength = 1 - Math.sqrt(distance) / 42;
+            light.globalAlpha = strength * 0.9;
+            light.fillRect(px + dx * strength * 0.36, py + dy * strength * 0.36, 2.5, 2.5);
+          }
+        }
+        const reactiveGrains = [...rim, ...edge, ...core].map(([x, y]) => [x + 240, y + 216]);
+        heart.addEventListener('pointermove', event => {
+          pointer = event;
+          if (!pending) pending = requestAnimationFrame(drawInteraction);
+        });
+        heart.addEventListener('pointerleave', () => {
+          pointer = null;
+          light.clearRect(0, 0, 480, 480);
+        });
+      }
+
       // Give each moving grain an independent ellipse in the heart's coordinate space.
       const satellites = document.createDocumentFragment();
       for (let i = 0; i < 56; i++) {
