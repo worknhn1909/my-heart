@@ -3,18 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101018">
+  <meta name="theme-color" content="#090c18">
   <meta name="description" content="Trái tim Lý Tuân, dựng bằng các hạt sáng trên Canvas.">
   <title>Trái tim Lý Tuân</title>
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: #101018; color: #fae8ee; }
+    body { margin: 0; background: #090c18; color: #fae8ee; }
     main {
       position: relative;
       min-height: 100svh;
       overflow: hidden;
-      background: radial-gradient(ellipse at 50% 45%, #1a1722, #101018 75%);
+      background: radial-gradient(ellipse at 55% 0%, #191925, #090c18 85%);
     }
     canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     .controls {
@@ -51,7 +51,7 @@
     const button = document.querySelector('button');
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const cycle = Math.PI * 2;
-    const colors = ['#ad405c', '#d95b7a', '#fa829e', '#ffafbd', '#ffd3d7'];
+    const colors = ['#a23b59', '#da5677', '#ff829a', '#ffa6b3', '#ffd5d6'];
     let particles = [];
     let width = 0;
     let height = 0;
@@ -72,16 +72,19 @@
     function createParticle() {
       const angle = Math.random() * cycle;
       const edge = heart(angle);
-      const distance = Math.random();
-      // Concentrate most particles on the rim, leaving the center darker.
-      const radius = distance < 0.81
-        ? 0.91 + (Math.random() - Math.random()) * 0.33
-        : 0.35 + Math.random() * 0.86;
+      // Project a rounded shell so overlapping grains brighten the rim.
+      const latitude = (Math.random() * 2 - 1) * Math.PI / 2;
+      const depth = Math.sin(latitude);
+      const dust = Math.random() < 0.19;
+      const radius = 0.46 + 0.54 * Math.cos(latitude)
+        + (Math.random() - Math.random()) * (dust ? 0.34 : 0.12);
 
       return {
+        depth,
+        dust,
         x: edge.x * radius + (Math.random() - Math.random()) * 2.2,
-        y: edge.y * radius + (Math.random() - Math.random()) * 2.2,
-        size: 0.45 + Math.random() ** 2 * 1.45,
+        y: edge.y * radius * 1.10 + depth * 1.35 + (Math.random() - Math.random()) * 2.2,
+        size: 0.45 + Math.random() ** 2 * 1.65,
         phase: Math.random() * cycle,
         opacity: 0.25 + Math.random() * 0.64,
         color: Math.floor(Math.random() ** 1.3 * colors.length)
@@ -99,8 +102,9 @@
 
       for (const particle of particles) {
         const shimmer = Math.sin(time * 3.8 + particle.phase);
-        const x = centerX + particle.x * spread + shimmer * scale * 0.11;
-        const y = centerY - (particle.y + 2.5) * spread
+        const drift = 1 + beat * (particle.dust ? 0.10 : 0.018) * Math.sin(particle.phase); 
+        const x = centerX + particle.x * spread * drift + particle.depth * scale * Math.sin(time * 1.4) * 0.45 + shimmer * scale * 0.11;
+        const y = centerY - (particle.y + 2.5) * spread * drift
           + Math.cos(time * 3 + particle.phase) * scale * 0.11;
         const size = particle.size * Math.min(1.25, 0.7 + scale / 50);
 
@@ -123,13 +127,13 @@
       const bounds = canvas.getBoundingClientRect();
       width = bounds.width;
       height = bounds.height;
-      scale = Math.min(width * 0.73, height * 0.66, 590) / 36;
+      scale = Math.min(width * 0.88, height * 0.88, 720) / 36;
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * pixelRatio);
       canvas.height = Math.round(height * pixelRatio);
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
-      const count = Math.round(Math.min(9400, Math.max(3200, scale * scale * 32)));
+      const count = Math.round(Math.min(26000, Math.max(9500, scale * scale * 105)));
       if (particles.length < count) {
         particles.push(...Array.from({ length: count - particles.length }, createParticle));
       } else {
